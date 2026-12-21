@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 
 -- Each operation's form, if the processor has one.
 
@@ -445,6 +446,9 @@ vector_form (V.widen is_signed size to from) =
       (source_place from) []
 vector_form (V.high_half to from) = vex prefix_66 true false 0x339 from 0 (direct to) [ 1 ]
 vector_form (V.join_halves to low high) = vex prefix_66 true false 0x338 to low (direct high) [ 1 ]
+vector_form (V.carryless to a b a_is_high b_is_high) =
+    vex prefix_66 false false 0x344 to a (source_place b)
+      [ V.half_of a_is_high + 16 * V.half_of b_is_high ]
 
 abbrev pub vector_exists : V.Vector → Bool
 vector_exists (V.copy length to from) = is_short length && is_vector to && is_source from
@@ -481,6 +485,7 @@ vector_exists (V.broadcast _ to from) = is_vector to && is_source from
 vector_exists (V.widen _ size to from) = ltb (bits size) 64 && is_vector to && is_source from
 vector_exists (V.high_half to from) = is_vector to && is_vector from
 vector_exists (V.join_halves to low high) = is_vector to && is_vector low && is_vector high
+vector_exists (V.carryless to a b _ _) = is_vector to && is_vector a && is_source b
 
 -- ## AVX-512
 

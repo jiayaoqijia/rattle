@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 
 -- Operations on the vector registers. One that writes 128 or 256 bits clears those above them.
 
@@ -197,6 +198,9 @@ pub data Vector : Type 0 where
   widen : (is_signed : Bool) → Size → (to : ℕ) → Source → Vector
   high_half : (to from : ℕ) → Vector
   join_halves : (to low high : ℕ) → Vector
+  -- On 128 bits: the carry-less product of a 64-bit lane of `a` and one of the source, high when
+  -- the flag is set. The other bits are cleared.
+  carryless : (to a : ℕ) → Source → (a_is_high b_is_high : Bool) → Vector
 
 abbrev pub give_lanes : (to : ℕ) → Registers → Size → (count : ℕ) → (ℕ → ℕ) → Step
 give_lanes to s size count lanes = done (set_vector to (joined size count lanes) s)
@@ -205,6 +209,21 @@ abbrev pub cut : Length → ℕ → ℕ
 cut bits128 vector = vector % 2 ^ 128
 cut bits256 vector = vector % 2 ^ 256
 cut bits512 vector = vector
+
+-- The exclusive or of `a` shifted by each place from `start` on, of the next `count`, at which
+-- `b` has a one, after `acc`.
+abbrev pub carryless_from : (acc start count a b : ℕ) → ℕ
+carryless_from acc _ zero _ _ = acc
+carryless_from acc start (suc count) a b =
+    carryless_from (bit_xor acc (cond (eqb (b / 2 ^ start % 2) 1) (a * 2 ^ start) 0)) (suc start)
+      count a b
+
+-- The carry-less product of two numbers of 64 bits: their product as polynomials over GF(2).
+abbrev pub carryless_product : (a b : ℕ) → ℕ
+carryless_product a b = carryless_from 0 0 64 a b
+
+abbrev pub half_of : Bool → ℕ
+half_of is_high = cond is_high 1 0
 
 abbrev pub picked : (order index : ℕ) → ℕ
 picked order k = k / 4 * 4 + order / 4 ^ (k % 4) % 4
@@ -263,3 +282,10 @@ vector_step (widen is_signed size to from) s = fetch 16 from s λ n.
 vector_step (high_half to from) s = done (set_vector to (cut bits128 (s.vector from / 2 ^ 128)) s)
 vector_step (join_halves to low high) s =
     done (set_vector to (cut bits128 (s.vector low) + 2 ^ 128 * cut bits128 (s.vector high)) s)
+vector_step (carryless to a from a_is_high b_is_high) s = fetch 16 from s λ b.
+    done (
+      set_vector to
+        (cut bits128
+          (carryless_product (lane size64 (half_of a_is_high) (s.vector a))
+            (lane size64 (half_of b_is_high) b)))
+        s)

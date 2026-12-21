@@ -20,7 +20,7 @@ The theorem only applies to programs whose MIR can't fault, which is what verify
 
 We trust the model of x86-64 and Linux, whose Lean version is tested and assumed to match the antt version that we use. It has a few known or suspected bugs and misses some rare executions. The theorem also makes assumptions about its environment, including:
 
-- The processor is x86-64-v3, with AVX-512 if the build asks for it, the kernel behaves as Linux 6.18 intends, and neither one has bugs.
+- The processor is x86-64-v3 and has PCLMULQDQ, with AVX-512 if the build asks for it, the kernel behaves as Linux 6.18 intends, and neither one has bugs.
 - No thread is starved. Real-time and deadline scheduling policies are allowed, but they can starve a thread.
 - The executable doesn't change while it runs, and no uprobe is attached to it.
 - The program doesn't open its own memory through `/proc/self/mem`, open special files such as most devices, or change anything in `/proc` or `/sys`. No proof checks this, and any path could be a symlink to such a file.

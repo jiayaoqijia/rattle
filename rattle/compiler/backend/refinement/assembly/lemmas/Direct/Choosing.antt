@@ -1,21 +1,25 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 
 -- Lanes that a vector chooses, on up to 256 bits.
 
-from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌^◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌<◌, ◌^◌, ◌≤◌
+from native.Nat use mod-lt, pow-le-pow_right
 from Rattle.assembler_theory.specs.Lemmas.Encodes use by_cases
-from Rattle.assembly_theory.specs.Direct use source, vector_instr, zmm
+from Rattle.assembly_theory.specs.Direct use half, source, vector_instr, zmm
+from Rattle.assembly_theory.specs.Lemmas.Direct.Carryless use toNat-mul
 from Rattle.assembly_theory.specs.Lemmas.Direct.Floats use Does
 from Rattle.assembly_theory.specs.Lemmas.Direct.Lengths use
-    Takes, bits_in, by_filling, encoding_of, has_lanes, held, holds_lanes, is_layout, lanes-eq,
-    length_of, takes_all, wraps
+    Takes, bits_in, by_change, by_filling, encoding_of, has_lanes, held, holds_lanes, is_layout,
+    lanes-eq, length_of, takes_all, wraps
 from Rattle.assembly_theory.specs.Lemmas.Direct.Performs use names_vector
+from Rattle.assembly_theory.specs.Lemmas.Vectors use sets_whole
 use Rattle.x64.specs.State as Backend
 from Rattle.x64_performs.specs.Lemmas.Performs use view
 from RattleAssembly.Forms use are_far, is_far, is_short
 from RattleAssembly.Operands use Width, is_negative, size_of, width32, width64
-from RattleAssembly.State use bits, joined, lane, size32
+from RattleAssembly.State use bits, joined, lane, set_vector, size32, size64
 use RattleAssembly.Vector as V
 use RattleLemmas.Processor as Core
 from RattleX86Execution.Environment use Environment, Wp
@@ -25,24 +29,28 @@ from RattleX86Execution.User use IsEnabled
 from RattleX86Instructions.Proofs.Vectors.AnyLength use Wp-readVec_any, is_writable
 from RattleX86Instructions.Proofs.Vectors.Registers use Wp-readVec, Wp-writeLanes_writable
 from RattleX86Instructions.Vectors use all_bits, as_encoded, unmasked_operands
+from RattleLemmas.Instructions use Destination
 from RattleX86Words.Proofs.Bits use msb-eq-leb
+from RattleX86Words.Proofs.Lanes use eq-ofLanes, lane_whole
 from RattleX86Words.Proofs.Sizes use lanes_fill
 from RattleX86Words.Proofs.Words use toNat-zext_wider
-from X86.Arith.Lanes use mapLanes
+use X86.Arith.Crypto.Polynomial
+from X86.Arith.Lanes use mapLanes, zipLanes
 from X86.Arith.Shuffle use VpermOp-apply, blendLanes, laneSign, pickLanes
 from X86.Base.Address use Contents
 use X86.Base.Bits
 from X86.Base.Bits use Bits, toNat
 use X86.Base.Size as Z
 use X86.Insn.Instr as Model
+use X86.Insn.Simd.Crypto
 use X86.Insn.Simd.SimdShuffle
 from X86.Insn.Simd.VecOperand use Operands-run, Shape-noFaultSuppression, VecFn, readVec
 from X86.Sem.Sem use Sem
 from X86.State.Regs use Regs
 use X86.Syntax.Operand as O
 use X86.Syntax.VecShape as Shape
-from std.Bool use cond, true, ◌&&◌
-from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 runs : Unit {0}
 unfolding Model.exec SimdShuffle.run Shape.Packed-operands Shape.Unmasked-operands
@@ -177,3 +185,67 @@ blend w length to a from by exists is_valid =
                     by_cases (is_negative size (lane size k (held c by)))
                       (λ it. rw it (has_lanes n (bits size) size count laid y b is_y k is_in))
                       λ it. rw it (holds_lanes n (bits size) size count laid x c a is_x k is_in))))
+
+-- ## Carry-less products
+
+abbrev multiplying : (a_is_high b_is_high : Bool) → VecFn
+multiplying i j _ _ =
+    zipLanes 128 λ x y.
+      Polynomial.mul (Bits.lane x 64 (Shape.Half-index (half i)))
+        (Bits.lane y 64 (Shape.Half-index (half j)))
+
+runs_carryless : (to a : ℕ) (b : V.Source) (i j : Bool)
+    → Model.exec (vector_instr (V.carryless to a b i j))
+      ≡ on_two V.bits128 Z.Size.b64 (multiplying i j) to a b
+unfolding runs Crypto.run Crypto.Unmasked-runBlocks
+runs_carryless _ _ (V.vreg _) _ _ = refl
+runs_carryless _ _ _ _ _ = refl
+
+-- The half that a flag picks.
+picks : (is_high : Bool) → (Shape.Half-index (half is_high) ≡ V.half_of is_high) × (V.half_of is_high < 2)
+unfolding Shape.Half-index
+picks true = (refl, omega)
+picks false = (refl, omega)
+
+-- One lane of 128 bits is all of them.
+one_lane : (f : Bits 128 → Bits 128 → Bits 128) (x y : Bits 128) → zipLanes 128 f x y ≡ f x y
+unfolding zipLanes
+one_lane f x y =
+    sym (eq-ofLanes 128 (f x y) (λ k. f (Bits.lane x 128 k) (Bits.lane y 128 k)) refl λ k inside.
+      let first : k ≡ 0 = omega in
+      rw (first, lane_whole x, lane_whole y, lane_whole (f x y)))
+
+pub carryless : (to a : ℕ) (b : V.Source) (i j : Bool)
+    → are_far to a b ≡ true
+    → Does V.bits256 (V.carryless to a b i j)
+carryless to a from i j is_valid =
+    let product = λ (x y b : ℕ).
+      V.cut V.bits128
+        (V.carryless_product (lane size64 (V.half_of i) y) (lane size64 (V.half_of j) b)) in
+    let (on_x, few_x) = picks i in
+    let (on_y, few_y) = picks j in
+    by_change V.bits128 128 16 refl (vector_instr (V.carryless to a from i j)) to a from is_valid
+      product (Destination.to_whole to) (λ c. Core.set_whole c to) (set_vector to) (λ _ _. refl)
+      (λ c v f next x y b ok.
+        let small : product x y b < 2 ^ 128 = mod-lt _ omega in
+        let wide : 128 ≤ 512 = omega in
+        let far : 2 ^ 128 ≤ 2 ^ 512 = pow-le-pow_right {n = 2} omega wide in
+        sets_whole c v f next ok to refl (omega only (small, far)))
+      λ _ c _ _ _ b related on _ takes. rw (runs_carryless to a from i j) (
+        computes related V.bits128 Z.Size.b64 (multiplying i j) to a from b
+          (product (held c to) (held c a) b) on (grind_qf only is_valid) takes
+          λ _ x y is_x is_y.
+            let p = Bits.lane x 64 (Shape.Half-index (half i)) in
+            let q = Bits.lane y 64 (Shape.Half-index (half j)) in
+            let is_p : toNat p ≡ lane size64 (V.half_of i) (held c a) =
+              ap (λ k. toNat (Bits.lane x 64 k)) on_x
+              ∙ holds_lanes 128 64 size64 2 refl x c a is_x (V.half_of i) few_x in
+            let is_q : toNat q ≡ lane size64 (V.half_of j) b =
+              ap (λ k. toNat (Bits.lane y 64 k)) on_y
+              ∙ has_lanes 128 64 size64 2 refl y b is_y (V.half_of j) few_y in
+            wraps _ (
+              ap toNat (one_lane (λ l r. Polynomial.mul (Bits.lane l 64 (Shape.Half-index (half i)))
+                (Bits.lane r 64 (Shape.Half-index (half j)))) x y)
+              ∙ toNat-mul p q
+              ∙ ap (λ it. V.carryless_product it (toNat q)) is_p
+              ∙ ap (V.carryless_product (lane size64 (V.half_of i) (held c a))) is_q))

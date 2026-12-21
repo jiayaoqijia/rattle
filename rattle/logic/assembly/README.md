@@ -68,7 +68,7 @@ The code has to restore `rbx`, `rbp`, `rsp` and `r12` to `r15`. Its frame is the
 - The code is never inlined, so it doesn't pay for a few instructions.
 - A few thousand instructions work. With 30,000, AnTT runs out of stack. A program may have 2,000 such functions, and with 3,000 its verdict runs out of steps.
 - It calls nothing, and can't read past the end of a slice.
-- There is no `push`, `pop` or integer division. Floats have no estimates such as `vrcpps`, and only `add`, `sub`, `mul`, `div` and `fmadd231` work on a single one. There is no AES, SHA or ADX.
+- There is no `push`, `pop` or integer division. Floats have no estimates such as `vrcpps`, and only `add`, `sub`, `mul`, `div` and `fmadd231` work on a single one. There is no AES, SHA or ADX. `vpclmulqdq` works on 128 bits only.
 - The machine leaves some flags unknown that x86-64 defines, and code that tests one gets the goal `⊥`. Only `cmp` sets the signed conditions, such as `jg`'s, and it doesn't set the sign for `js`. No flag is known after `shr`, `imul`, `tzcnt` and their like, or after arithmetic that writes to memory.
 - In `mov`, `cmp`, `test` and scalar arithmetic, a constant that is wider than the other operand is cut, with no error. The proof sees the cut value.
 - An instruction may lack some forms, mostly on 8, 16 or 32 bits, such as `cmp al (imm 10)`, `test al al`, `mov al (at rdi 0)`, `movsx eax al` and `lea eax (at rdi 1)`. The error says which instruction has none.

@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 
 -- Each operation on vectors that the backend lacks does on the model what it does on our machine.
 
@@ -33,6 +34,7 @@ vector_performs (V.blend _ V.bits512 _ _ _ _) _ never = absurd (cc only never)
 vector_performs (V.blend w length to a b by) _ _given =
     Choosing.blend w length to a b by refl grind_qf
 vector_performs (V.permute_by to a b) _ _given = Choosing.permute_by to a b grind_qf
+vector_performs (V.carryless to a b i j) _ _given = Choosing.carryless to a b i j grind_qf
 vector_performs _ never _ = absurd (cc only never)
 
 pub wide_performs : (it : W.Wide) → IsRight it

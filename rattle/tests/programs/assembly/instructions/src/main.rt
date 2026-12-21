@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by jiayaoqijia, 2026-12-21
 
 //! Instructions on fixed numbers. It fails where the processor gives another result than the logic.
 
@@ -17,6 +18,13 @@ asm fn vectors() -> u64
     for "x86-64-v3" { specs.vectors }
 {
     0xd8a4_df61_302a_9aef
+}
+
+asm fn carryless() -> u64
+    ensures { result ≡ 0xe5b4_8795_246b_ee2c }
+    for "x86-64-v3" { specs.carryless }
+{
+    0xe5b4_8795_246b_ee2c
 }
 
 asm fn memory(bytes: &mut [u8; 8]) -> u64
@@ -39,6 +47,9 @@ fn main() -> u8
     }
     if memory(&mut bytes) != 0x6f79_3fe6_7d11_cf2a {
         return 3;
+    }
+    if carryless() != 0xe5b4_8795_246b_ee2c {
+        return 4;
     }
     7
 }

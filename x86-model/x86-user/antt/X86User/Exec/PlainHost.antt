@@ -1,6 +1,7 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
--- Processors with the features of x86-64-v3, numbered by the topology leaf.
+-- Modified by jiayaoqijia, 2026-12-21
+-- Processors with the features of x86-64-v3 and PCLMULQDQ, numbered by the topology leaf.
 use X86.Base.Bits
 use X86.Base.Bits.{Bits}
 use X86.Base.Prelude.{compareNat, ◌<ᵇ◌}
@@ -39,7 +40,7 @@ plainLeaves e id leaf subleaf =
       edx = Bits.slice (Vendor-signatureEnd v) 0 32;
     }
     else if leaf == 1
-    then record { eax = plainModel e; ebx = 0 # 32; ecx = 0x34D83201 # 32; edx = 0x789A37D # 32 }
+    then record { eax = plainModel e; ebx = 0 # 32; ecx = 0x34D83203 # 32; edx = 0x789A37D # 32 }
     else if leaf == 7
     then (let features = if v == amd then 0x800128 # 32 else 0x802168 # 32 in
         record {

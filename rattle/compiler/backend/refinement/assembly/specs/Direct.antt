@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 
 -- Operations that the optimizing backend lacks, as instructions of the model itself.
 
@@ -175,6 +176,9 @@ of_floats o w it = Instr.simdConvert (S.SimdConvert.packed (conversion o w) it)
 
 -- ## Instructions
 
+abbrev pub half : Bool → O.Half
+half is_high = cond is_high O.Half.high O.Half.low
+
 abbrev pub vector_instr : V.Vector → Instr
 vector_instr (V.floats o w length to a b) = Instr.simdFloat (on_floats o w length to a b)
 vector_instr (V.of_floats o w length to from) = of_floats o w (one_float length to from)
@@ -184,6 +188,10 @@ vector_instr (V.blend w length to a b by) = Instr.simdShuffle (
 vector_instr (V.permute_by to indices table) =
     Instr.simdShuffle
       (S.SimdShuffle.vperm S.VpermOp.vperm S.Lane.b32 (in_vex V.bits256 to indices table))
+vector_instr (V.carryless to a b a_is_high b_is_high) =
+    Instr.crypto
+      (S.Crypto.pclmulqdq (O.Unmasked.vex O.VexLength.v128 (zmm to) (zmm a) (place b))
+        (half a_is_high) (half b_is_high))
 vector_instr _ = Instr.move Move.ud2
 
 abbrev pub bzhi : Width → (to : Register) → Operand → (count : Register) → Instr

@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 
 -- The model's decoder reads our bytes as the instruction.
 
@@ -210,6 +211,11 @@ mod _ (c : CpuModel) (apx : Bool) where
         by (grind_qf only is_valid)
   vector_is_read (V.permute_by to a b) _ _ =
       from_either (λ x. near (V.permute_by to a x)) b (λ _. holds refl, λ _. holds refl)
+  vector_is_read (V.carryless to a b i j) _ _ =
+      all2 (λ x y. near (V.carryless to a b x y))
+        (from_either (λ z. each λ x. each λ y. near (V.carryless to a z x y)) b
+          (λ _. holds refl, λ _. holds refl))
+        i j
   vector_is_read _ never _ = absurd (cc only never)
 
   is_read : (it : W.Wide) → wide_exists it ≡ true → Holds (at it)

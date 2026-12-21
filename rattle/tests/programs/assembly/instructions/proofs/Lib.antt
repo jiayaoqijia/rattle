@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
@@ -29,6 +30,17 @@ pub vectors-asm-by_hand {𝓁} : assembly.vectors {𝓁}
 unfolding joined lane with_bits
 vectors-asm-by_hand _ _ _ = record {
   result = 0xd8a4_df61_302a_9aef;
+  left = tt;
+  is_valid = (omega, tt);
+  is_allowed = refl;
+  is_only = λ _ _ _ allowed. (allowed, refl);
+  computes = begin omega λ _ _. (refl, refl, tt);
+}
+
+pub carryless-asm-by_hand {𝓁} : assembly.carryless {𝓁}
+unfolding joined lane with_bits
+carryless-asm-by_hand _ _ _ = record {
+  result = 0xe5b4_8795_246b_ee2c;
   left = tt;
   is_valid = (omega, tt);
   is_allowed = refl;

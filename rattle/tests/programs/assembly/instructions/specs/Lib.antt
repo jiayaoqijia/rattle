@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 
 -- Instructions on fixed numbers, with all that they give mixed into one result.
 
@@ -11,8 +12,9 @@ from RattleAssembly.Notation use
     prefetcht0, r8, r9, rax, rcx, rdi, rdx, reg, ret, rsi, setcc, size16, size32, size64, size8,
     store_imm, sub_mem, test_imm, vinsert, vmovq, vmovq_out, vpackss, vpackus, vpalignr, vpermq,
     vpmaddubsw, vpmaddwd, vpmovmsk, vpmulhuw, vpsadbw, vpshufb, vpsllv, vpsrav, vpsrlv, vpunpckh,
-    vpunpckl, vreg, vzeroupper, xor_mem
+    vpclmulqdq, vpunpckl, vreg, vzeroupper, xor_mem
 from RattleAssembly.Scalar use Condition
+from std.Bool use Bool, false, true
 from std.List use List, [], ◌++◌, ◌∷◌
 
 abbrev pub each : {A : Type 0} → (A → List Instruction) → List A → List Instruction
@@ -73,6 +75,17 @@ vectors = body (
           vpsrlv size32, vpsrlv size64, vpsrav size32, vpmulhuw, vpsadbw, vpmaddwd, vpmaddubsw ]
     ++ each (λ size. vpmovmsk size rcx 0 ∷ mix ++ narrow (vpmovmsk size rcx 1) ∷ mix)
         [ size8, size32, size64 ])
+
+-- Carry-less products of each pair of halves, and of a source that is also the destination.
+abbrev pub carryless : Body
+carryless = body (
+    set_vector 0 0x80ff_7f01_fe02_c35a 0x0123_4567_89ab_cdef 0xffff_ffff_0000_8000
+      0x7fff_8001_00ff_0100
+    ++ set_vector 1 0x8f03_1c0f_8080_7f7f 0xffff_ffff_ffff_ffff 0x7f7f_8080_0a94_3b06
+        0x0000_0000_0000_003f
+    ++ each (λ (it : Bool × Bool). vpclmulqdq 2 0 (vreg 1) it.0 it.1 ∷ mix_vector 2)
+        [ (false, false), (true, false), (false, true), (true, true) ]
+    ++ vpclmulqdq 1 1 (vreg 1) true false ∷ mix_vector 1)
 
 -- It leaves the bytes clear.
 abbrev pub memory : Body

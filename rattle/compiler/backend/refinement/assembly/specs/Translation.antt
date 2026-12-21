@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 
 -- Most operations as instructions of the optimizing backend, which is already proved of the model.
 
@@ -292,6 +293,7 @@ is_lacking (V.floats _ _ _ _ _ _) = true
 is_lacking (V.of_floats _ _ _ _ _) = true
 is_lacking (V.blend _ _ _ _ _ _) = true
 is_lacking (V.permute_by _ _ _) = true
+is_lacking (V.carryless _ _ _ _ _) = true
 is_lacking _ = false
 
 -- Whether it exists and the backend has it. `Direct` has the others.

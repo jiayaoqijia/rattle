@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 
 -- Each operation on vectors does on the backend's machine what it does on ours.
 
@@ -394,6 +395,7 @@ mod _ (c : Backend.Core) (v : ℕ → ℕ) (f : Flags) (next : ℕ) (ok : IsSoun
   vector_matches (V.of_floats _ _ _ _ _) never = absurd (cc only never)
   vector_matches (V.blend _ _ _ _ _ _) never = absurd (cc only never)
   vector_matches (V.permute_by _ _ _) never = absurd (cc only never)
+  vector_matches (V.carryless _ _ _ _ _) never = absurd (cc only never)
   vector_matches (V.first_float o w to a from) is_valid =
       on_first w o to a from (grind_qf only is_valid) (grind_qf only is_valid)
         (grind_qf only is_valid)

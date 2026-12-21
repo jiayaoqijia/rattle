@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 
 -- Mnemonics, with the destination first. A vector register is its number.
 --
@@ -25,7 +26,7 @@ pub from RattleAssembly.State use
     size64, size8
 use RattleAssembly.Vector as V
 pub from RattleAssembly.Vector use vaddress, vreg
-from std.Bool use false, true
+from std.Bool use Bool, false, true
 from std.Option use none, some
 
 -- ## Operands
@@ -472,6 +473,10 @@ vblendv w to a b by = on_vectors (V.blend w V.bits256 to a b by)
 
 abbrev pub vpermd : Three
 vpermd to indices table = on_vectors (V.permute_by to indices table)
+
+-- `vpclmulqdq` on 128 bits, with its constant split into the two flags.
+abbrev pub vpclmulqdq : (to a : ℕ) → V.Source → (a_is_high b_is_high : Bool) → Instruction
+vpclmulqdq to a b a_is_high b_is_high = on_vectors (V.carryless to a b a_is_high b_is_high)
 
 abbrev pub vpshufd : (to from order : ℕ) → Instruction
 vpshufd to from order = on_vectors (V.shuffle V.bits256 to from order)

@@ -30,7 +30,7 @@ The borrow checker and proof generator are not trusted, since AnTT checks their 
 
 ### The machine
 
-We assume an x86-64-v3 processor that our model covers and a kernel that behaves as Linux 6.18 intends. Nothing checks these assumptions at run time, and a program can break some of them itself. The main ones are:
+We assume an x86-64-v3 processor with PCLMULQDQ that our model covers and a kernel that behaves as Linux 6.18 intends. Nothing checks these assumptions at run time, and a program can break some of them itself. The main ones are:
 
 - No debugger is attached, and no other process modifies the program's memory, registers or executable.
 - The program never opens a special file, such as its own memory in `/proc`, even through a symlink.

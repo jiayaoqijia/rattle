@@ -1,5 +1,8 @@
 # Rattle
 
+> [!NOTE]
+> This branch is a fork by jiayaoqijia of [Rattle at `3237c1496`](https://github.com/anthropics/rattle/commit/3237c1496bb7566637d2bacf51c67d8c984d4e56). Anthropic didn't write or review the change. It lets an `asm fn` use the carry-less product, `vpclmulqdq`, for [leanVM-rattle](https://github.com/jiayaoqijia/leanVM-rattle). In exchange, every program's verdict also assumes a processor with PCLMULQDQ, and nothing checks for it at run time.
+
 Research preview. Not maintained and not accepting contributions.
 
 > [!WARNING]

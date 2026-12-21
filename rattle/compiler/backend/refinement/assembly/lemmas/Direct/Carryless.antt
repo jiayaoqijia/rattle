@@ -1,0 +1,75 @@
+-- Copyright 2026 jiayaoqijia
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The model's carry-less product of two 64-bit words is ours.
+
+from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.assembler_theory.specs.Lemmas.Encodes use by_cases
+from RattleAssembly.Vector use carryless_from, carryless_product
+from RattleX86Words.Proofs.Bits use bit-eq-test_bit
+from RattleX86Words.Proofs.Words use toNat-shl, toNat-xor, toNat-zext_wider
+use X86.Arith.Crypto.Polynomial
+use X86.Arith.Crypto.Words
+use X86.Base.Bits
+from X86.Base.Bits use Bits, toNat
+from X86.Init use ◌#◌, ◌<<<◌, ◌^^^◌
+from X86.Std.BitVec use toNat_lt, toNat_ofNat
+use X86.Std.List
+from X86.Std.List use range'
+from native.Bits use bit_xor-zero, test_bit_def
+from native.Bool use eqb
+from native.Nat use mod-eq_of_lt, mul-le-mul_left, mul-lt-mul_of_pos_right, pow-le-pow_right
+from std.Bool use cond, false, true
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev shift : Bits 64 → ℕ → Bits 128
+shift p k = Bits.zext 128 p <<< k
+
+-- A shift by less than 64 loses no bit of 64.
+shifted : (p : Bits 64) (start : ℕ) → start < 64 → toNat (shift p start) ≡ toNat p * 2 ^ start
+shifted p start few =
+    let wide : toNat (Bits.zext 128 p) ≡ toNat p = toNat-zext_wider 128 p omega in
+    let small : toNat p < 2 ^ 64 = toNat_lt p in
+    let at_most : start ≤ 63 = omega in
+    let far : 2 ^ start ≤ 2 ^ 63 = pow-le-pow_right {n = 2} omega {i = start} {j = 63} at_most in
+    let lower : toNat p * 2 ^ start ≤ toNat p * 2 ^ 63 = mul-le-mul_left (toNat p) far in
+    let below : toNat p * 2 ^ 63 < 2 ^ 64 * 2 ^ 63 = mul-lt-mul_of_pos_right small omega in
+    let fits : toNat p * 2 ^ start < 2 ^ 128 = omega only (lower, below) in
+    toNat-shl (Bits.zext 128 p) start
+    ∙ ap (λ it. it * 2 ^ start % 2 ^ 128) wide
+    ∙ mod-eq_of_lt fits
+
+-- Bit `start` of `q`, as our machine reads it.
+tested : (q : Bits 64) (start : ℕ) → eqb (toNat q / 2 ^ start % 2) 1 ≡ Bits.bit q start
+tested q start = sym (test_bit_def (toNat q) start) ∙ sym (bit-eq-test_bit q start)
+
+folds : (p q : Bits 64) (acc : Bits 128) (start count : ℕ)
+    → start + count ≤ 64
+    → toNat
+        (List.foldl (λ x y. x ^^^ y) acc
+          (List.map (shift p) (List.filter (Bits.bit q) (range' start count))))
+      ≡ carryless_from (toNat acc) start count (toNat p) (toNat q)
+folds _ _ _ _ zero _ = refl
+folds p q acc start (suc count) few =
+    let next = λ (it : ℕ). carryless_from it (suc start) count (toNat p) (toNat q) in
+    let term = λ (it : std.Bool.Bool). cond it (toNat p * 2 ^ start) 0 in
+    by_cases (Bits.bit q start)
+      (λ is_set.
+        let added :
+            toNat (acc ^^^ shift p start)
+            ≡ bit_xor (toNat acc) (term (eqb (toNat q / 2 ^ start % 2) 1)) =
+          toNat-xor acc (shift p start)
+          ∙ ap (bit_xor (toNat acc))
+              (shifted p start omega ∙ ap term (sym (tested q start ∙ is_set))) in
+        rw is_set (folds p q (acc ^^^ shift p start) (suc start) count omega ∙ ap next added))
+      λ is_clear.
+        let kept : toNat acc ≡ bit_xor (toNat acc) (term (eqb (toNat q / 2 ^ start % 2) 1)) =
+          sym (bit_xor-zero (toNat acc))
+          ∙ ap (λ it. bit_xor (toNat acc) (term it)) (sym (tested q start ∙ is_clear)) in
+        rw is_clear (folds p q acc (suc start) count omega ∙ ap next kept)
+
+pub toNat-mul : (p q : Bits 64) → toNat (Polynomial.mul p q) ≡ carryless_product (toNat p) (toNat q)
+unfolding Polynomial.mul Words.xorAll Bits.onePositions
+toNat-mul p q =
+    folds p q (0 # 128) 0 64 omega
+    ∙ ap (λ it. carryless_from it 0 64 (toNat p) (toNat q)) (toNat_ofNat 128 0)

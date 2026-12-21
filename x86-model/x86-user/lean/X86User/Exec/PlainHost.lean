@@ -1,10 +1,11 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by jiayaoqijia, 2026-12-21
 module
 
 public import X86User.Linux.Host
 
-/-! Processors with the features of x86-64-v3, numbered by the topology leaf. -/
+/-! Processors with the features of x86-64-v3 and PCLMULQDQ, numbered by the topology leaf. -/
 
 @[expose] public section
 namespace X86.User
@@ -20,7 +21,7 @@ def plainModel : Evidence → Bits 32
 def plainLeaves (e : Evidence) (id leaf subleaf : Nat) : CpuidResult :=
   let v := plainVendor e
   if leaf == 0 then ⟨0xD#32, v.signature, v.signatureEnd.slice 32 32, v.signatureEnd.slice 0 32⟩
-  else if leaf == 1 then ⟨plainModel e, 0#32, 0x34D83201#32, 0x789A37D#32⟩
+  else if leaf == 1 then ⟨plainModel e, 0#32, 0x34D83203#32, 0x789A37D#32⟩
   else if leaf == 7 then
     let features := if v == .amd then 0x800128#32 else 0x802168#32
     ⟨0#32, if subleaf == 0 then features else 0#32, 0#32, 0#32⟩
